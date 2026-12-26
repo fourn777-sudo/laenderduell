@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Länderspiel</title>
+<meta name="claude:search" content="Länderspiel is a country guessing game in German or English with two games: a random letter drops and the player names a country that starts with it, or a flag drops and the player names its country. Each turn has 30 seconds, against a computer opponent or a friend who joins with an invite code. Countries light up on a blue world map in coral and yellow. Also known as: flag quiz, country quiz, geography game, Stadt-Land-Fluss for countries.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--sea:light-dark(#1459d9,#0a2553);--deep:light-dark(#0d47b5,#071b3f);--land:light-dark(#c9deff,#2c5596);--edge:light-dark(#1459d9,#0a2553);
+--card:light-dark(#fff,#12305f);--ink:light-dark(#0b1d40,#f2f6ff);--soft:light-dark(#4a5b7d,#b3c5e8);--line:light-dark(#b9c8e4,#3d62a0);
+--p1:#ff6f52;--p2:#ffd43b;--dark:#0b1d40}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:#fff;font:16px/1.5 Rubik,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+h1,h2{font-weight:900;line-height:1.05;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:48px;padding:10px 22px;font-weight:700;background:var(--dark);color:#fff;transition:transform .12s}
+button:hover{transform:translateY(-2px)}button:active{transform:translateY(1px)}
+button:disabled{opacity:.55;cursor:default;transform:none}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.card :focus-visible,dialog :focus-visible{outline-color:var(--ink)}
+input[type=text]{width:100%;min-height:50px;font-size:18px;padding:10px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.plain{background:transparent;color:inherit;border:2px solid currentColor}
+.wrap{width:100%;max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+header{position:relative;z-index:3}
+header .wrap{display:flex;justify-content:space-between;align-items:center;padding-block:14px}
+#logo{background:none;padding:6px 0;font-size:22px;font-weight:900}
+#lang{background:var(--deep)}
+
+/* map */
+.map{display:block;width:100%;height:auto;overflow:visible}
+.map path,.map circle{fill:var(--land);stroke:var(--edge);stroke-width:.5;transition:fill .5s}
+.map circle{stroke-width:1}
+.map .a{fill:var(--p1)}.map .b{fill:var(--p2)}.map .lit{fill:#fff}
+:root .map .now{stroke:#fff;stroke-width:1.6}
+
+/* tile */
+.tile{display:grid;place-items:center;aspect-ratio:1;border-radius:22%;background:#fff;color:var(--dark);font-weight:900;line-height:1;box-shadow:inset 0 -.09em 0 #c4d3ef,0 .1em 0 #06183a55}
+.drop{animation:drop .75s cubic-bezier(.3,0,.5,1)}
+@keyframes drop{0%{transform:translateY(-75vh) rotate(-16deg)}58%{transform:none}73%{transform:translateY(-22px) rotate(4deg)}87%{transform:none}94%{transform:translateY(-6px)}100%{transform:none}}
+
+/* home */
+#hero{position:relative;overflow:hidden;min-height:min(calc(100% - 76px),760px);display:grid;align-items:center;padding-block:12px 40px}
+#hero .map{position:absolute;width:max(100%,860px);left:50%;top:50%;transform:translate(-50%,-46%)}
+#hero .wrap{position:relative;z-index:2;display:grid;justify-items:center;text-align:center;gap:20px}
+#demo{font-size:clamp(76px,13vw,128px);width:1.45em}
+h1{font-size:clamp(46px,10vw,104px);letter-spacing:-.03em;text-shadow:0 3px 0 var(--deep),0 0 34px var(--sea),0 0 34px var(--sea)}
+#lead{font-size:18px;font-weight:500;max-width:34ch;background:var(--deep);border-radius:14px;padding:8px 18px}
+.go{background:var(--p1);color:var(--dark);font-size:22px;min-height:64px;padding:12px 52px;border-radius:20px;box-shadow:0 6px 0 #b43a22}
+.go:active{box-shadow:0 2px 0 #b43a22;transform:translateY(4px)}
+#how{background:var(--p2);color:var(--dark);padding-block:clamp(36px,5vw,64px)}
+#how h2{font-size:clamp(30px,4vw,44px);margin-bottom:26px}
+#how ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px}
+#how h3{font-size:20px;margin:14px 0 4px}
+#how svg{width:64px;height:64px;display:block}
+footer{background:var(--deep);padding-block:22px;font-size:14px}
+
+/* menu */
+.screen{padding-block:16px 48px}
+.screen h2{font-size:clamp(32px,5vw,50px)}
+#menu .wrap,#lobby .wrap{display:grid;gap:22px}
+#who{max-width:340px;display:grid;gap:6px;font-weight:500}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.card{background:var(--card);color:var(--ink);border-radius:28px;overflow:hidden;display:flex;flex-direction:column}
+.face{color:var(--dark);padding:24px 26px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.face h3{font-size:clamp(30px,4vw,44px);font-weight:900;line-height:1}
+.face svg{width:128px;flex:none}
+.in{padding:22px 26px 26px;display:grid;gap:16px;flex:1;align-content:space-between}
+.in p{color:var(--soft)}
+fieldset{border:0;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+legend{font-weight:700;padding:0 0 8px}
+fieldset label{position:relative;display:grid;place-items:center;min-height:48px;border:2px solid var(--line);border-radius:14px;font-weight:500;cursor:pointer}
+fieldset input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+fieldset label:has(:checked){background:var(--p1);border-color:var(--p1);color:var(--dark);font-weight:700}
+fieldset label:has(:focus-visible){outline:3px solid var(--ink);outline-offset:2px}
+.c1{background:var(--p1);color:var(--dark)}.c2{background:var(--p2);color:var(--dark)}
+#join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#join label{grid-column:1/-1;font-weight:700}
+#code{text-transform:uppercase;font-weight:700;letter-spacing:.12em}
+#code::placeholder{font-weight:400;opacity:.6}
+.err{background:#ffe1da;color:#8a1d08;border-radius:12px;padding:10px 14px;font-weight:500}
+#lobby .wrap{justify-items:center;text-align:center;padding-top:5vh}
+#tiles{display:flex;gap:clamp(6px,1.5vw,14px);user-select:all}
+#tiles .tile{font-size:clamp(34px,9vw,76px);width:1.5em}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+.wait::after{content:"";display:inline-block;width:.6em;height:.6em;margin-left:.6em;border-radius:50%;background:var(--p2);animation:blink 1s infinite alternate}
+@keyframes blink{to{opacity:.15}}
+
+#kind{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;max-width:620px}
+#kind legend{font-size:18px}
+#kind label{grid-template-columns:auto minmax(0,1fr);gap:14px;justify-items:start;padding:12px 18px;border-radius:20px;border-color:#ffffff80;background:var(--deep);font-size:18px}
+#kind label:has(:checked){background:#fff;border-color:#fff;color:var(--dark)}
+#kind label:has(:focus-visible){outline-color:var(--p2)}
+#kind .tile{font-size:26px;width:1.7em}#kind img{width:58px}
+.fl{display:block;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:#fff;box-shadow:0 0 0 2px #fff,0 3px 0 2px #06183a55}
+#demoF{width:clamp(148px,25vw,246px);height:auto;border-radius:18px;box-shadow:0 0 0 5px #fff,0 10px 0 5px #06183a55}
+
+/* game */
+#game{min-height:100%;display:flex;flex-direction:column;padding-block:12px 18px}
+#game .wrap{display:grid;gap:14px;flex:1;grid-template-columns:minmax(260px,330px) minmax(0,1fr);grid-template-rows:auto 1fr auto auto;grid-template-areas:"top top" "play map" "abc abc" "foot foot"}
+#top{grid-area:top;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pl{border-radius:20px;padding:12px 18px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;opacity:.5;transition:opacity .3s,transform .3s}
+.pl.on{opacity:1;box-shadow:0 0 0 4px #fff}
+.pl b{font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl .pts{grid-row:1/3;grid-column:2;font-size:44px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.lives{display:flex;gap:5px}.lives svg{width:20px;height:20px;fill:var(--dark)}.lives .off{opacity:.2}
+#play{grid-area:play;display:grid;gap:14px;align-content:center}
+#clock{position:relative;width:min(100%,250px);margin:auto;aspect-ratio:1;display:grid;place-items:center}
+#clock>svg{position:absolute;inset:0;transform:rotate(-90deg)}
+#clock circle{fill:none;stroke-width:7;stroke:var(--deep)}
+#ring{stroke:#fff!important;stroke-linecap:round}
+#letter{font-size:clamp(72px,9vw,96px);width:1.4em}
+#sec{position:absolute;right:0;bottom:0;background:var(--dark);border-radius:999px;min-width:66px;text-align:center;font-size:26px;font-weight:900;padding:5px 12px;font-variant-numeric:tabular-nums}
+.hot #ring{stroke:var(--p1)!important}.hot #sec{background:var(--p1);color:var(--dark);animation:beat 1s infinite}
+@keyframes beat{12%{transform:scale(1.14)}30%{transform:none}}
+#say{text-align:center;font-weight:500;min-height:3em;display:grid;align-content:center}
+#say b{font-size:19px}
+#form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#guess{font-weight:700}#guess:read-only{opacity:.75}
+#pass{grid-column:1/-1;min-height:44px;font-weight:500}
+.shake{animation:shake .4s}@keyframes shake{20%,60%{transform:translateX(-9px)}40%,80%{transform:translateX(9px)}}
+#mapbox{grid-area:map;align-self:center}
+#abc{grid-area:abc;display:grid;grid-template-columns:repeat(26,minmax(0,1fr));gap:4px}
+#abc span{position:relative;display:grid;place-items:center;aspect-ratio:1;max-height:44px;width:100%;border-radius:9px;background:var(--deep);font-weight:700}
+#abc .cur{background:#fff;color:var(--dark)}
+#abc .dead{background:none;color:#ffffffa0}
+#abc .dead::after{content:"";position:absolute;width:90%;height:3px;border-radius:3px;background:var(--p1);transform:rotate(-45deg)}
+#foot{grid-area:foot;display:flex;gap:16px;align-items:center;justify-content:space-between}
+#log{display:flex;gap:6px;overflow:hidden;flex:1}
+#log span{flex:none;border-radius:999px;padding:4px 13px;font-size:14px;font-weight:500}
+#quit{min-height:44px;font-weight:500}
+
+#flag,#bar{display:none}
+.flags #clock{width:min(100%,310px);aspect-ratio:4/3;margin-bottom:22px}
+.flags #clock>svg,.flags #letter{display:none}
+.flags #flag{display:block;width:100%;height:100%;border-radius:18px;box-shadow:0 0 0 5px #fff,0 8px 0 5px #06183a55}
+.flags #sec{right:-12px;bottom:-14px}
+.flags #bar{display:block;position:absolute;left:0;right:70px;bottom:-24px;height:8px;border-radius:8px;background:var(--deep);overflow:hidden}
+#bar i{display:block;height:100%;background:#fff;border-radius:8px}.hot #bar i{background:var(--p1)}
+.flags #abc{display:flex;gap:0;height:16px;border-radius:9px;overflow:hidden;background:var(--deep)}
+.flags #abc span{width:auto;height:100%;max-height:none;aspect-ratio:auto;border-radius:0;flex:0 1 auto;background:none}
+.flags #abc .c1{background:var(--p1)}.flags #abc .c2{background:var(--p2)}.flags #abc .c3{background:#fff}
+.c3{background:#fff;color:var(--dark)}
+#log span{display:flex;align-items:center;gap:7px}#log img{width:22px;border-radius:3px;box-shadow:0 0 0 1px #0b1d4033}
+#sound{min-height:44px;font-weight:500;flex:none}#quit{flex:none}
+#missed{grid-column:1/-1}#missed ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:14px;font-size:14px;line-height:1.25}
+#missed .fl{width:100%;margin-bottom:7px;box-shadow:0 0 0 1px var(--line)}
+#toast{position:fixed;z-index:9;top:18px;left:50%;width:max-content;max-width:calc(100vw - 32px);background:#fff;color:var(--dark);border-radius:20px;padding:12px 22px 12px 12px;display:flex;align-items:center;gap:14px;box-shadow:0 8px 0 #06183a66;transform:translate(-50%,-160%);visibility:hidden;transition:transform .4s cubic-bezier(.2,1.4,.4,1),visibility .4s}
+#toast.show{transform:translate(-50%,0);visibility:visible}
+#toast i{position:relative;flex:none;width:52px;height:52px;border-radius:12px;background:var(--p2);display:grid;place-items:center;font:900 30px Rubik,sans-serif;overflow:hidden}
+#toast i::after{content:"";position:absolute;width:130%;height:6px;background:#d92d0b;transform:rotate(-45deg)}
+#toast b{display:block;font-size:18px}
+dialog{border:0;border-radius:28px;padding:0;width:min(560px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:var(--card);color:var(--ink);overflow:auto}
+dialog::backdrop{background:#06183acc}
+#oh{padding:28px;color:var(--dark)}#oh h2{font-size:clamp(30px,6vw,44px)}#oh p{font-weight:500;margin-top:6px}
+#ob{padding:22px 28px 28px;display:grid;gap:18px}
+#lists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#lists h3{font-size:18px;overflow-wrap:anywhere}#lists strong{font-size:44px;line-height:1.1;display:block}#lists p{font-size:14px;color:var(--soft);max-height:9em;overflow:auto}
+#ob .row{justify-content:start}
+@media(max-width:760px){
+#how ol{grid-template-columns:repeat(2,minmax(0,1fr))}
+.modes{grid-template-columns:minmax(0,1fr)}
+.face svg{width:104px}
+#game .wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto auto;align-content:start;grid-template-areas:"top" "play" "abc" "map" "foot"}
+#clock{width:170px}.flags #clock{width:min(76%,236px)}#foot{flex-wrap:wrap}#log{flex:1 0 100%}#letter{font-size:66px}#sec{font-size:22px}
+#abc{grid-template-columns:repeat(13,minmax(0,1fr))}
+.pl{padding:10px 14px}.pl .pts{font-size:36px}
+}
+@media(max-width:420px){#kind label{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center;font-size:16px;padding:12px 8px}#how ol{grid-template-columns:minmax(0,1fr)}.go{padding-inline:40px}}
+@media(prefers-reduced-motion:reduce){*,::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header id="head"><div class="wrap"><button id="logo">Länderspiel</button><button id="lang"></button></div></header>
+
+<main id="home" style="height:100%">
+  <section id="hero">
+    <svg class="map" id="map0" viewBox="0 0 900 441" aria-hidden="true"></svg>
+    <div class="wrap">
+      <div class="tile" id="demo" aria-hidden="true">B</div><img class="fl" id="demoF" alt="" hidden>
+      <h1>Länderspiel</h1>
+      <p id="lead" data-t="lead"></p>
+      <button class="go" id="start" data-t="start"></button>
+    </div>
+  </section>
+  <section id="how"><div class="wrap">
+    <h2 data-t="how"></h2>
+    <ol>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="11" fill="#0b1d40"/><path d="M22 46 32 18l10 28M26 37h12" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><h3 data-t="h1"></h3><p data-t="p1"></p></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M26 5h12v8H26z" fill="#0b1d40"/><circle cx="32" cy="36" r="24" fill="#0b1d40"/><circle cx="32" cy="36" r="17" fill="#fff"/><path d="M32 36V19a17 17 0 0 1 17 17z" fill="#ff6f52"/></svg><h3 data-t="h2"></h3><p data-t="p2"></p></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="8" width="48" height="48" rx="11" fill="#fff"/><path d="M41 23a13 13 0 1 0 2 16M36 36l10 9" fill="none" stroke="#0b1d40" stroke-width="5" stroke-linecap="round"/><path d="M6 58 58 6" stroke="#d92d0b" stroke-width="7" stroke-linecap="round"/></svg><h3 data-t="h3"></h3><p data-t="p3"></p></li>
+      <li><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 57C10 41 5 30 7 21 10 8 26 7 32 19 38 7 54 8 57 21c2 9-3 20-25 36z" fill="#0b1d40"/><path d="M15 25c0-5 3-8 7-8" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg><h3 data-t="h4"></h3><p data-t="p4"></p></li>
+    </ol>
+  </div></section>
+  <footer><div class="wrap" data-t="foot"></div></footer>
+</main>
+
+<main id="menu" class="screen" hidden><div class="wrap">
+  <h2 data-t="choose"></h2>
+  <label id="who"><span data-t="name"></span><input type="text" id="name" maxlength="16" autocomplete="off"></label>
+  <fieldset id="kind"><legend data-t="what"></legend>
+    <label><input type="radio" name="kind" id="k0" value="abc" checked><span class="tile" aria-hidden="true">B</span><span data-t="kAbc"></span></label>
+    <label><input type="radio" name="kind" id="k1" value="flag"><img class="fl" data-f="BR" alt=""><span data-t="kFlag"></span></label>
+  </fieldset>
+  <div class="modes">
+    <section class="card">
+      <div class="face c1"><h3 data-t="vsai"></h3>
+        <svg viewBox="0 0 128 84" aria-hidden="true"><circle cx="30" cy="26" r="17" fill="#fff"/><path d="M2 84c0-24 12-35 28-35s28 11 28 35z" fill="#fff"/><path d="M95 4v14" stroke="#0b1d40" stroke-width="4"/><circle cx="95" cy="5" r="5" fill="#0b1d40"/><rect x="70" y="16" width="50" height="36" rx="10" fill="#0b1d40"/><circle cx="85" cy="32" r="5" fill="#ffd43b"/><circle cx="105" cy="32" r="5" fill="#ffd43b"/><path d="M86 43h18" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M70 84V66q0-9 9-9h32q9 0 9 9v18z" fill="#0b1d40"/></svg></div>
+      <div class="in"><p data-t="aiText"></p>
+        <fieldset><legend data-t="level"></legend>
+          <label><input type="radio" name="lv" id="lv0" value="0"><span data-t="l0"></span></label>
+          <label><input type="radio" name="lv" id="lv1" value="1" checked><span data-t="l1"></span></label>
+          <label><input type="radio" name="lv" id="lv2" value="2"><span data-t="l2"></span></label>
+        </fieldset>
+        <button class="c1" id="goAI" data-t="playAI"></button></div>
+    </section>
+    <section class="card">
+      <div class="face c2"><h3>1 vs 1</h3>
+        <svg viewBox="0 0 128 84" aria-hidden="true"><circle cx="34" cy="26" r="17" fill="#fff"/><path d="M6 84c0-24 12-35 28-35s28 11 28 35z" fill="#fff"/><circle cx="94" cy="26" r="17" fill="#0b1d40"/><path d="M66 84c0-24 12-35 28-35s28 11 28 35z" fill="#0b1d40"/></svg></div>
+      <div class="in"><p data-t="onText"></p>
+        <button class="c2" id="make" data-t="make"></button>
+        <form id="join"><label for="code" data-t="have"></label><input type="text" id="code" maxlength="12" autocomplete="off" spellcheck="false" placeholder="K7QXM"><button id="goJoin" data-t="join"></button></form>
+        <p class="err" id="err" role="alert" hidden></p></div>
+    </section>
+  </div>
+</div></main>
+
+<main id="lobby" class="screen" hidden><div class="wrap">
+  <h2 data-t="yourCode"></h2>
+  <div id="tiles"></div>
+  <p class="wait" id="lobbyText"></p>
+  <div class="row"><button class="c2" id="copy"></button><button class="plain" id="cancel" data-t="cancel"></button></div>
+</div></main>
+
+<main id="game" hidden><div class="wrap">
+  <div id="top"></div>
+  <div id="play">
+    <div id="clock"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle id="ring" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100 200"/></svg><div class="tile" id="letter"></div><img class="fl" id="flag" alt=""><div id="bar"><i></i></div><div id="sec" role="timer"></div></div>
+    <p id="say" aria-live="polite"></p>
+    <form id="form"><input type="text" id="guess" maxlength="60" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false"><button class="go" style="font-size:18px;min-height:50px;padding:8px 20px;border-radius:14px;box-shadow:none" id="ok">OK</button><button type="button" class="plain" id="pass" data-t="pass"></button></form>
+  </div>
+  <div id="mapbox"><svg class="map" id="map1" viewBox="0 0 900 441" role="img"></svg></div>
+  <div id="abc"></div>
+  <div id="foot"><div id="log"></div><button class="plain" id="sound"></button><button class="plain" id="quit"></button></div>
+</div></main>
+
+<div id="toast" role="status"><i></i><div><b></b><span></span></div></div>
+<dialog id="over"><div id="oh"><h2></h2><p></p></div><div id="ob"><div id="lists"></div><div class="row"><button class="c1" id="again" autofocus data-t="again"></button><button class="plain" id="back" data-t="back"></button></div></div></dialog>
+
+<script>
+{
+// ---------- countries: code | German names | English names. Every listed name counts for its own first letter. ----------
+const RAW=`AF|Afghanistan|Afghanistan
+EG|Ägypten|Egypt
+AL|Albanien|Albania
+DZ|Algerien|Algeria
+AD|Andorra|Andorra
+AO|Angola|Angola
+AG|Antigua und Barbuda;Antigua|Antigua and Barbuda;Antigua
+GQ|Äquatorialguinea|Equatorial Guinea
+AR|Argentinien|Argentina
+AM|Armenien|Armenia
+AZ|Aserbaidschan|Azerbaijan
+ET|Äthiopien|Ethiopia
+AU|Australien|Australia
+BS|Bahamas|Bahamas;The Bahamas
+BH|Bahrain|Bahrain
+BD|Bangladesch;Bangladesh|Bangladesh
+BB|Barbados|Barbados
+BY|Belarus;Weißrussland|Belarus
+BE|Belgien|Belgium
+BZ|Belize|Belize
+BJ|Benin|Benin
+BT|Bhutan|Bhutan
+BO|Bolivien|Bolivia
+BA|Bosnien und Herzegowina;Bosnien|Bosnia and Herzegovina;Bosnia
+BW|Botsuana;Botswana|Botswana
+BR|Brasilien|Brazil
+BN|Brunei|Brunei
+BG|Bulgarien|Bulgaria
+BF|Burkina Faso|Burkina Faso
+BI|Burundi|Burundi
+CV|Kap Verde;Cabo Verde|Cape Verde;Cabo Verde
+CL|Chile|Chile
+CN|China|China
+CR|Costa Rica|Costa Rica
+CI|Elfenbeinküste;Côte d'Ivoire|Ivory Coast;Côte d'Ivoire
+DK|Dänemark|Denmark
+DE|Deutschland|Germany
+DM|Dominica|Dominica
+DO|Dominikanische Republik|Dominican Republic
+DJ|Dschibuti|Djibouti
+EC|Ecuador|Ecuador
+SV|El Salvador|El Salvador
+ER|Eritrea|Eritrea
+EE|Estland|Estonia
+SZ|Eswatini;Swasiland|Eswatini;Swaziland
+FJ|Fidschi;Fidschi-Inseln|Fiji
+FI|Finnland|Finland
+FR|Frankreich|France
+GA|Gabun|Gabon
+GM|Gambia|Gambia;The Gambia
+GE|Georgien|Georgia
+GH|Ghana|Ghana
+GD|Grenada|Grenada
+GR|Griechenland|Greece
+GT|Guatemala|Guatemala
+GN|Guinea|Guinea
+GW|Guinea-Bissau|Guinea-Bissau
+GY|Guyana|Guyana
+HT|Haiti|Haiti
+HN|Honduras|Honduras
+IN|Indien|India
+ID|Indonesien|Indonesia
+IQ|Irak|Iraq
+IR|Iran|Iran
+IE|Irland|Ireland
+IS|Island|Iceland
+IL|Israel|Israel
+IT|Italien|Italy
+JM|Jamaika|Jamaica
+JP|Japan|Japan
+YE|Jemen|Yemen
+JO|Jordanien|Jordan
+KH|Kambodscha|Cambodia
+CM|Kamerun|Cameroon
+CA|Kanada|Canada
+KZ|Kasachstan|Kazakhstan
+QA|Katar|Qatar
+KE|Kenia|Kenya
+KG|Kirgisistan;Kirgistan|Kyrgyzstan
+KI|Kiribati|Kiribati
+CO|Kolumbien|Colombia
+KM|Komoren|Comoros
+CG|Kongo;Republik Kongo|Congo;Republic of the Congo
+CD|Demokratische Republik Kongo;DR Kongo|Democratic Republic of the Congo;DR Congo
+XK|Kosovo|Kosovo
+HR|Kroatien|Croatia
+CU|Kuba|Cuba
+KW|Kuwait|Kuwait
+LA|Laos|Laos
+LS|Lesotho|Lesotho
+LV|Lettland|Latvia
+LB|Libanon|Lebanon
+LR|Liberia|Liberia
+LY|Libyen|Libya
+LI|Liechtenstein|Liechtenstein
+LT|Litauen|Lithuania
+LU|Luxemburg|Luxembourg
+MG|Madagaskar|Madagascar
+MW|Malawi|Malawi
+MY|Malaysia|Malaysia
+MV|Malediven|Maldives
+ML|Mali|Mali
+MT|Malta|Malta
+MA|Marokko|Morocco
+MH|Marshallinseln|Marshall Islands
+MR|Mauretanien|Mauritania
+MU|Mauritius|Mauritius
+MX|Mexiko|Mexico
+FM|Mikronesien|Micronesia
+MD|Moldau;Moldawien;Republik Moldau|Moldova
+MC|Monaco|Monaco
+MN|Mongolei|Mongolia
+ME|Montenegro|Montenegro
+MZ|Mosambik|Mozambique
+MM|Myanmar;Birma;Burma|Myanmar;Burma
+NA|Namibia|Namibia
+NR|Nauru|Nauru
+NP|Nepal|Nepal
+NZ|Neuseeland|New Zealand
+NI|Nicaragua|Nicaragua
+NL|Niederlande|Netherlands;The Netherlands
+NE|Niger|Niger
+NG|Nigeria|Nigeria
+KP|Nordkorea|North Korea
+MK|Nordmazedonien|North Macedonia
+NO|Norwegen|Norway
+OM|Oman|Oman
+AT|Österreich|Austria
+TL|Osttimor;Timor-Leste|East Timor;Timor-Leste
+PK|Pakistan|Pakistan
+PS|Palästina|Palestine
+PW|Palau|Palau
+PA|Panama|Panama
+PG|Papua-Neuguinea|Papua New Guinea
+PY|Paraguay|Paraguay
+PE|Peru|Peru
+PH|Philippinen|Philippines
+PL|Polen|Poland
+PT|Portugal|Portugal
+RW|Ruanda|Rwanda
+RO|Rumänien|Romania
+RU|Russland|Russia
+SB|Salomonen;Salomon-Inseln|Solomon Islands
+ZM|Sambia|Zambia
+WS|Samoa|Samoa
+SM|San Marino|San Marino
+ST|São Tomé und Príncipe|São Tomé and Príncipe
+SA|Saudi-Arabien|Saudi Arabia
+SE|Schweden|Sweden
+CH|Schweiz|Switzerland
+SN|Senegal|Senegal
+RS|Serbien|Serbia
+SC|Seychellen|Seychelles
+SL|Sierra Leone|Sierra Leone
+ZW|Simbabwe|Zimbabwe
+SG|Singapur|Singapore
+SK|Slowakei|Slovakia
+SI|Slowenien|Slovenia
+SO|Somalia|Somalia
+ES|Spanien|Spain
+LK|Sri Lanka|Sri Lanka
+KN|St. Kitts und Nevis;Saint Kitts und Nevis|Saint Kitts and Nevis;St Kitts and Nevis
+LC|St. Lucia;Saint Lucia|Saint Lucia;St Lucia
+VC|St. Vincent und die Grenadinen;Saint Vincent und die Grenadinen;St. Vincent|Saint Vincent and the Grenadines;St Vincent and the Grenadines;St Vincent
+ZA|Südafrika|South Africa
+SD|Sudan|Sudan
+SS|Südsudan|South Sudan
+KR|Südkorea|South Korea
+SR|Suriname;Surinam|Suriname
+SY|Syrien|Syria
+TJ|Tadschikistan|Tajikistan
+TW|Taiwan|Taiwan
+TZ|Tansania|Tanzania
+TH|Thailand|Thailand
+TG|Togo|Togo
+TO|Tonga|Tonga
+TT|Trinidad und Tobago|Trinidad and Tobago
+TD|Tschad|Chad
+CZ|Tschechien;Tschechische Republik|Czechia;Czech Republic
+TN|Tunesien|Tunisia
+TR|Türkei|Turkey;Türkiye
+TM|Turkmenistan|Turkmenistan
+TV|Tuvalu|Tuvalu
+UG|Uganda|Uganda
+UA|Ukraine|Ukraine
+HU|Ungarn|Hungary
+UY|Uruguay|Uruguay
+UZ|Usbekistan|Uzbekistan
+VU|Vanuatu|Vanuatu
+VA|Vatikanstadt;Vatikan|Vatican City;Vatican
+VE|Venezuela|Venezuela
+AE|Vereinigte Arabische Emirate;VAE|United Arab Emirates;UAE
+US|USA;Vereinigte Staaten;Vereinigte Staaten von Amerika|United States;USA;United States of America
+GB|Vereinigtes Königreich;Großbritannien|United Kingdom;Great Britain;UK
+VN|Vietnam|Vietnam
+CF|Zentralafrikanische Republik|Central African Republic
+CY|Zypern|Cyprus`;
+// lat,lon for countries too small to have a shape on the map
+const DOT={AD:[42.5,1.5],AG:[17.1,-61.8],BB:[13.2,-59.5],BH:[26,50.5],KM:[-11.9,43.4],CV:[15.1,-23.6],DM:[15.4,-61.4],FM:[6.9,158.2],GD:[12.1,-61.7],KI:[1.4,173],KN:[17.3,-62.7],LC:[13.9,-61],LI:[47.2,9.6],MC:[43.7,7.4],MH:[7.1,171.2],MT:[35.9,14.4],MU:[-20.3,57.6],MV:[3.2,73.2],NR:[-.5,166.9],PW:[7.5,134.6],SC:[-4.7,55.5],SG:[1.35,103.8],SM:[43.9,12.5],ST:[.2,6.6],TO:[-21.2,-175.2],TV:[-8.5,179.2],VA:[41.9,12.45],VC:[13.2,-61.2],WS:[-13.8,-172.1],XK:[42.6,20.9],PS:[31.9,35.2],TW:[23.7,121],SS:[7.3,30.3],TT:[10.5,-61.3],LU:[49.8,6.1]};
+const AZ=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],LIVES=3,TIME=30;
+const flat=s=>s.toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/&/g,'and').replace(/[^a-z]/g,'');
+const uml=s=>flat(s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue'));
+const init=s=>flat(s)[0].toUpperCase();
+const C={},DB={de:{},en:{}};
+for(const l of RAW.split('\n')){const [c,de,en]=l.trim().split('|');C[c]={de:de.split(';'),en:en.split(';')}}
+for(const g of ['de','en'])for(const L of AZ)DB[g][L]=Object.keys(C).filter(c=>C[c][g].some(n=>init(n)===L));
+const ALL=Object.keys(C),has=c=>Object.hasOwn(C,c),urls={};
+// flags.js holds every flag as SVG text; an image asked for before it has loaded is filled in when it arrives
+function pic(img,c){img.dataset.f=c;if(window.FLAGS)img.src=urls[c]??=URL.createObjectURL(new Blob([FLAGS[c]],{type:'image/svg+xml'}));else img.removeAttribute('src')}
+addEventListener('flags',()=>{for(const i of document.querySelectorAll('img[data-f]'))pic(i,i.dataset.f)});
+const TWIN={TD:'RO',RO:'TD',ID:'MC',MC:'ID'}; // flags that look the same at this size: either name counts
+const KNOWN='DE AT CH FR IT ES PT GB IE NL BE LU DK NO SE FI IS PL CZ SK HU RO BG GR TR UA RU HR RS SI AL EE LV LT US CA MX BR AR CL CO PE CU JM UY VE CN JP KR KP IN PK TH VN ID PH SG AU NZ EG MA TN DZ ZA NG KE GH SN CM IL PS SA AE QA IR IQ LB SY VA'.split(' ');
+const label=(c,g,L)=>C[c]?(C[c][g].find(n=>init(n)===L)||C[c][g][0]):'';
+const usedSet=s=>new Set(String(s).match(/../g)||[]);
+const left=(g,L,u)=>(DB[g][L]||[]).filter(c=>!u.has(c));
+function near(a,b){ // at most one typo
+  if(Math.abs(a.length-b.length)>1)return false;
+  let i=0;while(i<a.length&&a[i]===b[i])i++;
+  const x=a.slice(i),y=b.slice(i);
+  return x.slice(1)===y.slice(1)||x.slice(1)===y||x===y.slice(1)||(x[0]===y[1]&&x[1]===y[0]&&x.slice(2)===y.slice(2));
+}
+function find(text,g){
+  const t=flat(text);if(!t)return null;
+  const all=[];for(const c in C)for(const n of C[c][g])all.push([c,n]);
+  const hit=all.find(([,n])=>flat(n)===t||uml(n)===t);if(hit)return hit;
+  if(t.length<6)return null;
+  const f=all.filter(([,n])=>flat(n)[0]===t[0]&&(near(t,flat(n))||near(t,uml(n))));
+  return new Set(f.map(x=>x[0])).size===1?f[0]:null;
+}
+
+// ---------- words ----------
+const T={de:{
+lead:'Ein Buchstabe oder eine Flagge fällt. Du hast 30 Sekunden für das Land.',start:'Start',how:'So geht’s',
+h1:'Buchstabe oder Flagge',p1:'Du wählst das Spiel, der Computer lässt etwas Zufälliges fallen. Ä, Ö und Ü zählen als A, O und U.',
+h2:'30 Sekunden',p2:'Tippe ein passendes Land. Falsch? Versuch es weiter, solange die Uhr läuft. Bei Flaggen kommt am Ende ein Tipp.',
+h3:'Einmal und raus',p3:'Jedes Land und jede Flagge kommt nur einmal. Sind alle Länder eines Buchstabens genannt, wird er gestrichen.',
+h4:'Drei Leben',p4:'Zeit abgelaufen kostet ein Leben. Wer keins mehr hat, verliert.',
+foot:'197 Länder: die 193 UN-Mitglieder sowie Vatikanstadt, Palästina, Kosovo und Taiwan.',
+choose:'Gegen wen spielst du?',name:'Dein Name',vsai:'1 vs KI',aiText:'Spiel sofort los, allein gegen den Computer.',level:'Wie stark ist die KI?',l0:'Leicht',l1:'Mittel',l2:'Schwer',playAI:'Gegen KI spielen',
+onText:'Erstelle einen Code und schick ihn einem Freund. Ihr spielt jeder am eigenen Gerät.',make:'Einladungscode erstellen',have:'Du hast einen Code?',join:'Beitreten',
+yourCode:'Dein Einladungscode',waiting:'Warte auf deinen Gegner',connecting:'Verbinde',copyCode:'Code kopieren',copyLink:'Link kopieren',copied:'Kopiert',copyFail:'Bitte von Hand kopieren',cancel:'Abbrechen',
+pass:'Passen (kostet ein Leben)',quit:'Spiel verlassen',sure:'Wirklich verlassen?',again:'Nochmal spielen',back:'Zum Menü',
+you:'Du',ai:'KI',player:'Spieler',ph:L=>`Land mit ${L} …`,opp:n=>`${n} ist dran`,yours:'Du bist dran',rem:(k,L)=>k===1?`Noch 1 Land mit ${L} übrig`:`Noch ${k} Länder mit ${L} übrig`,next:'Nächster Buchstabe',
+right:(n,c)=>`${n}: ${c}`,plus:'Richtig, 1 Punkt',lost:n=>`${n} verliert ein Leben`,ex:s=>`Möglich war: ${s}`,
+unknown:t=>`„${t}“ ist kein Land auf der Liste`,used:c=>`${c} wurde schon genannt`,letter:(c,L)=>`${c} beginnt nicht mit ${L}`,
+out:L=>`Buchstabe ${L} ist raus`,outP:'Alle Länder dazu sind genannt.',
+iLost:'Du verlierst ein Leben',iOut:'Du hast keine Leben mehr.',win:'Gewonnen!',lose:'Verloren',draw:'Unentschieden',wLives:n=>`${n} hat keine Leben mehr.`,wAll:'Alle Buchstaben sind raus. Die Punkte entscheiden.',gone:'Dein Gegner hat das Spiel verlassen.',pts:'Punkte',none:'Kein Land genannt',
+eCode:'Der Code hat 5 Zeichen.',eNone:'Kein offenes Spiel mit diesem Code gefunden. Ist dein Freund noch im Warteraum?',eFull:'In diesem Spiel sind schon zwei Spieler.',eNet:'Keine Verbindung möglich. Prüfe dein Internet und versuch es nochmal.',eRoom:'Online spielen geht hier nur, wenn du angemeldet bist und eingeladen wurdest.',map:'Weltkarte mit den genannten Ländern',
+what:'Was spielst du?',kAbc:'Buchstaben',kFlag:'Flaggen',phF:'Welches Land?',flagAlt:'Gesuchte Flagge',remF:k=>k===1?'Letzte Flagge':`Noch ${k} Flaggen`,nextF:'Nächste Flagge',exF:s=>`Das war: ${s}`,wrong:c=>`${c} ist es nicht`,hint:L=>`Tipp: beginnt mit ${L}`,wAllF:'Alle Flaggen sind durch. Die Punkte entscheiden.',missed:'Diese Flaggen hat keiner erkannt',rec:n=>`Neuer Rekord: ${n} ${n===1?'Punkt':'Punkte'}!`,best:n=>`Dein Rekord: ${n} ${n===1?'Punkt':'Punkte'}`,son:'Ton an',soff:'Ton aus'
+},en:{
+lead:'A letter or a flag drops. You have 30 seconds to name the country.',start:'Start',how:'How to play',
+h1:'Letter or flag',p1:'You pick the game, the computer drops something at random.',
+h2:'30 seconds',p2:'Type a country that fits. Wrong? Keep trying while the clock runs. Flags give you a hint near the end.',
+h3:'Once and out',p3:'Each country and each flag comes up only once. When every country for a letter is named, the letter is crossed out.',
+h4:'Three lives',p4:'Running out of time costs a life. Lose all three and you lose the game.',
+foot:'197 countries: the 193 UN members plus Vatican City, Palestine, Kosovo and Taiwan.',
+choose:'Who are you playing?',name:'Your name',vsai:'1 vs AI',aiText:'Start right away, on your own against the computer.',level:'How strong is the AI?',l0:'Easy',l1:'Medium',l2:'Hard',playAI:'Play against AI',
+onText:'Create a code and send it to a friend. You each play on your own device.',make:'Create invite code',have:'Got a code?',join:'Join',
+yourCode:'Your invite code',waiting:'Waiting for your opponent',connecting:'Connecting',copyCode:'Copy code',copyLink:'Copy link',copied:'Copied',copyFail:'Please copy it by hand',cancel:'Cancel',
+pass:'Pass (costs a life)',quit:'Leave game',sure:'Really leave?',again:'Play again',back:'Back to menu',
+you:'You',ai:'AI',player:'Player',ph:L=>`Country with ${L} …`,opp:n=>`${n} is up`,yours:'Your turn',rem:(k,L)=>k===1?`1 country with ${L} left`:`${k} countries with ${L} left`,next:'Next letter',
+right:(n,c)=>`${n}: ${c}`,plus:'Correct, 1 point',lost:n=>`${n} loses a life`,ex:s=>`Possible: ${s}`,
+unknown:t=>`“${t}” is not a country on the list`,used:c=>`${c} was already named`,letter:(c,L)=>`${c} doesn’t start with ${L}`,
+out:L=>`Letter ${L} is out`,outP:'Every country for it has been named.',
+iLost:'You lose a life',iOut:'You have no lives left.',win:'You won!',lose:'You lost',draw:'It’s a draw',wLives:n=>`${n} has no lives left.`,wAll:'Every letter is out. Points decide.',gone:'Your opponent left the game.',pts:'points',none:'No country named',
+eCode:'The code has 5 characters.',eNone:'No open game found with this code. Is your friend still in the waiting room?',eFull:'This game already has two players.',eNet:'Could not connect. Check your internet and try again.',eRoom:'Online play here only works when you are signed in and have been invited.',map:'World map of the named countries',
+what:'What are you playing?',kAbc:'Letters',kFlag:'Flags',phF:'Which country?',flagAlt:'Flag to guess',remF:k=>k===1?'Last flag':`${k} flags left`,nextF:'Next flag',exF:s=>`It was: ${s}`,wrong:c=>`It’s not ${c}`,hint:L=>`Hint: starts with ${L}`,wAllF:'Every flag has been played. Points decide.',missed:'Flags nobody recognised',rec:n=>`New record: ${n} ${n===1?'point':'points'}!`,best:n=>`Your record: ${n} ${n===1?'point':'points'}`,son:'Sound on',soff:'Sound off'
+}};
+const $=i=>document.getElementById(i),store={get(k){try{return localStorage.getItem('ls-'+k)}catch{return null}},set(k,v){try{localStorage.setItem('ls-'+k,v)}catch{}}};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let lang=store.get('lang')==='en'?'en':'de',t=T[lang];
+const inClaude=!!window.claude?.use;
+// ---------- sound ----------
+let ac=null,mute=store.get('mute')==='1';
+const soundLabel=()=>{$('sound').textContent=mute?t.soff:t.son;$('sound').setAttribute('aria-pressed',!mute)};
+function beep(...notes){ // [frequency, start, length]
+  if(mute||!ac)return;
+  try{for(const [f,at,len] of notes){const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+at;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(.12,s);g.gain.exponentialRampToValueAtTime(.001,s+len);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+len)}}catch{}
+}
+addEventListener('click',()=>{try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}});
+$('sound').onclick=()=>{mute=!mute;store.set('mute',mute?'1':'0');soundLabel();beep([660,0,.15])};
+function setLang(g){lang=g;t=T[g];document.documentElement.lang=g;for(const e of document.querySelectorAll('[data-t]'))e.textContent=t[e.dataset.t];
+  $('lang').textContent=g==='de'?'English':'Deutsch';$('lang').lang=g==='de'?'en':'de';$('quit').textContent=t.quit;$('copy').textContent=inClaude?t.copyCode:t.copyLink;$('map1').setAttribute('aria-label',t.map);$('flag').alt=t.flagAlt;soundLabel()}
+$('lang').onclick=()=>{setLang(lang==='de'?'en':'de');store.set('lang',lang);$('err').hidden=true};
+
+// ---------- map (shapes come from the jsVectorMap world file) ----------
+const NS='http://www.w3.org/2000/svg';
+window.jsVectorMap={addMap(_,d){try{drawMaps(d)}catch(e){console.warn('map',e)}}};
+function drawMaps(d){
+  const {width:w,height:h,bbox:[p,q]}=d.insets[0],cm=d.projection?.centralMeridian??11.5,R=6381372,rad=Math.PI/180;
+  const at=([la,lo])=>{let l=lo-cm;if(l<-180)l+=360;if(l>180)l-=360;const x=R*l*rad,y=-R*1.25*Math.log(Math.tan(Math.PI/4+.4*la*rad));return[(x-p.x)/(q.x-p.x)*w,(y-p.y)/(q.y-p.y)*h]};
+  for(const m of ['map0','map1']){const s=$(m);s.setAttribute('viewBox',`0 0 ${w} ${h}`);
+    for(const [c,o] of Object.entries(d.paths)){const e=document.createElementNS(NS,'path');e.setAttribute('d',o.path);e.dataset.c=c;s.append(e)}
+    for(const c in DOT)if(!d.paths[c]){const [x,y]=at(DOT[c]),e=document.createElementNS(NS,'circle');e.setAttribute('cx',x);e.setAttribute('cy',y);e.setAttribute('r',3);e.dataset.c=c;s.append(e)}}
+  demo();if(S)paintMap();
+}
+let di=0;
+function demo(){ // the hero plays the game by itself
+  if($('home').hidden)return;
+  const n=di++,F=n%2?['BR','JP','CA','ZA','KE'][(n>>1)%5]:'',L='BKSMAGN'[(n>>1)%7];$('demo').textContent=L;$('demo').hidden=!!F;$('demoF').hidden=!F;if(F)pic($('demoF'),F);
+  if(!calm){const d=$(F?'demoF':'demo');d.classList.remove('drop');void d.offsetWidth;d.classList.add('drop')}
+  const list=F?[F]:DB[lang][L];
+  for(const e of $('map0').children){const i=list.indexOf(e.dataset.c);e.setAttribute('class',i<0?'':i%2?'b':'a')}
+}
+if(!calm)setInterval(()=>{if(!document.hidden)demo()},3600);
+
+// ---------- screens ----------
+function show(id){for(const s of ['home','menu','lobby','game'])$(s).hidden=s!==id;$('head').hidden=id==='game';$('lang').hidden=id==='lobby';scrollTo(0,0)}
+const myName=()=>$('name').value.trim().slice(0,16);
+$('name').value=store.get('name')||'';$('name').oninput=()=>store.set('name',myName());
+$('logo').onclick=()=>{leave();show('home')};
+$('start').onclick=()=>show('menu');
+
+// ---------- game state. The host (or the AI game's only page) runs the rules, the guest mirrors them. ----------
+let S=null,mode='',me=0,net=null,timers=[],endAt=0,draft='',hostDead=0,seenEv=0,seenTurn=0,gN=0,rm=0,lastG=0,lastRm=0,session=0,ended=false,level=1,hinted=0,lastSec=0;
+const kindNow=()=>document.querySelector('[name=kind]:checked').value;
+if(store.get('kind')==='flag')$('k1').checked=true;
+for(const k of ['k0','k1'])$(k).onchange=()=>store.set('kind',kindNow());
+const later=(ms,f)=>timers.push(setTimeout(f,ms)),stop=()=>{timers.forEach(clearTimeout);timers=[]};
+function newGame(names){
+  stop();const k=S?.k||kindNow();
+  S={v:(S?.v||0),n:(S?.n||0),g:lang,k,f:'',nx:'',ph:'roll',turn:Math.random()<.5?0:1,L:'',sc:[0,0],lv:[LIVES,LIVES],used:'',by:'',names,ev:{id:(S?.ev.id||0),k:''},left:0,why:''};
+  S.turn=1-S.turn;roll();
+}
+function push(){S.v++;S.left=Math.max(0,hostDead-Date.now());apply(S);net?.send({s:S})}
+function ev(k,o){S.ev={id:S.ev.id+1,k,...o}}
+function pickFlag(u){ // easy games start with well-known flags, the others mix in the rest
+  const all=ALL.filter(c=>!u.has(c)),easy=all.filter(c=>KNOWN.includes(c)),p=mode==='ai'?[1,.65,.3][level]:.65;
+  const from=easy.length&&Math.random()<p?easy:all;return from[Math.random()*from.length|0]||'';
+}
+function start(){
+  if(S.k==='flag'&&!window.FLAGS)return later(150,start);
+  S.turn=1-S.turn;S.n++;S.ph='roll';hostDead=Date.now()+TIME*1000;push();
+  later(1000,()=>{
+    S.ph='turn';hostDead=Date.now()+TIME*1000;push();
+    const n=S.n;later(TIME*1000+(mode==='net'&&S.turn===1?600:0),()=>{if(S.n===n&&S.ph==='turn')miss()});
+    if(mode==='ai'&&S.turn===1)think();
+  });
+}
+function roll(){
+  if(S.k==='flag'){
+    const u=usedSet(S.used);S.f=S.nx||pickFlag(u);
+    if(!S.f){S.ph='over';S.why='all';return push()}
+    S.L=init(C[S.f][S.g][0]);S.nx=pickFlag(u.add(S.f));return start();
+  }
+  const u=usedSet(S.used);let live=AZ.filter(L=>left(S.g,L,u).length);
+  if(!live.length){S.ph='over';S.why='all';return push()}
+  if(live.length>1)live=live.filter(L=>L!==S.L);
+  S.L=live[Math.random()*live.length|0];start();
+}
+function miss(){
+  stop();const w=S.turn;S.lv[w]--;
+  const ex=S.k==='flag'?[S.f]:left(S.g,S.L,usedSet(S.used)).sort(()=>Math.random()-.5).slice(0,3);
+  if(S.k==='flag'){S.used+=S.f;S.by+='2'}
+  ev('miss',{w,L:S.L,ex});S.ph='show';push();
+  later(3200,()=>{if(S.lv[w]<=0){S.ph='over';S.why='lives';push()}else roll()});
+}
+function answer(w,text){
+  if(!S||S.ph!=='turn'||S.turn!==w)return;
+  text=String(text).slice(0,60);
+  if(!text.trim())return;
+  const fg=S.k==='flag',hit=find(text,S.g)||(fg?find(text,S.g==='de'?'en':'de'):null),u=usedSet(S.used);
+  if(!hit){ev('bad',{w,r:'unknown',x:text});return push()}
+  let [c,name]=hit;
+  if(fg){
+    if(c!==S.f&&TWIN[S.f]!==c){ev('bad',{w,r:'flag',x:name});return push()}
+    stop();S.used+=S.f;S.by+=w;S.sc[w]++;ev('ok',{w,c:S.f,L:S.L,out:''});S.ph='show';push();return later(1800,roll);
+  }
+  // a country may be typed under any of its names as long as that name fits the letter
+  if(init(name)!==S.L){ev('bad',{w,r:'letter',x:name});return push()}
+  if(u.has(c)){ev('bad',{w,r:'used',x:name});return push()}
+  stop();S.used+=c;S.by+=w;S.sc[w]++;u.add(c);
+  const out=AZ.filter(L=>DB[S.g][L].includes(c)&&!left(S.g,L,u).length).join('');
+  ev('ok',{w,c,L:S.L,out});S.ph='show';push();later(out?2600:1600,roll);
+}
+function think(){
+  const [bad,a,b]=[[.3,6,17],[.12,4,12],[.03,2,7]][level],n=S.n,fg=S.k==='flag',opts=fg?[S.f]:left(S.g,S.L,usedSet(S.used));
+  const fail=Math.random()<(fg?(KNOWN.includes(S.f)?bad*.6:[.75,.45,.12][level]):bad*(opts.length<3?2:1)),ms=(a+Math.random()*(b-a))*1000,live=()=>S&&S.n===n&&S.ph==='turn';
+  if(fail)return later(ms+6000,()=>live()&&miss());
+  const w=label(opts[Math.random()*opts.length|0],S.g,S.L);
+  [...w].forEach((_,i)=>later(ms+i*90,()=>{if(live())typing(w.slice(0,i+1))}));
+  later(ms+w.length*90+350,()=>live()&&answer(1,w));
+}
+
+// ---------- drawing ----------
+const nameOf=i=>i===me?(myName()||t.you):mode==='ai'?t.ai:(String(S.names[i]||'').slice(0,16)||t.player+' '+(i+1));
+const HEART='<svg viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 3 7c1-5 7-5 9-1 2-4 8-4 9 1 1 4-1 8-9 14z"/></svg>';
+function paintMap(){
+  const m={},cs=String(S.used).match(/../g)||[];cs.forEach((c,i)=>m[c]=S.by[i]==='2'?'lit':S.by[i]==='1'?'b':'a');
+  const now=cs[cs.length-1];
+  for(const e of $('map1').children)e.setAttribute('class',(m[e.dataset.c]||'')+(e.dataset.c===now&&S.ph==='show'?' now':''));
+}
+function say(a,b){const p=$('say');p.replaceChildren(el('b','',a));if(b)p.append(el('span','',b))}
+function typing(x){draft=x;if(S&&S.turn!==me&&S.ph==='turn')$('guess').value=x}
+function apply(s){
+  const fresh=s.n!==seenTurn;S=s;endAt=Date.now()+Number(s.left);
+  if(lang!==s.g&&T[s.g])setLang(s.g);
+  if($('game').hidden)show('game');
+  const fg=s.k==='flag'&&has(s.f);$('game').classList.toggle('flags',fg);
+  if(s.ph!=='over'&&$('over').open){$('over').close()}
+  $('top').replaceChildren(...[0,1].map(i=>{const d=el('div',`pl c${i+1}${s.turn===i&&s.ph!=='over'?' on':''}`),l=el('div','lives');l.innerHTML=HEART.repeat(LIVES);l.role='img';l.ariaLabel=s.lv[i]+'/'+LIVES;[...l.children].forEach((h,k)=>k>=s.lv[i]&&h.classList.add('off'));d.append(el('b','',nameOf(i)),l,el('span','pts',s.sc[i]));return d}));
+  const u=usedSet(s.used),mine=s.turn===me&&s.ph==='turn';
+  if(fg)$('abc').replaceChildren(...[0,1,2].map(i=>{const e=el('span','c'+(i+1));e.style.width=[...String(s.by)].filter(b=>+b===i).length/ALL.length*100+'%';return e}));
+  else $('abc').replaceChildren(...AZ.map(L=>{const d=!left(s.g,L,u).length;return el('span',d?'dead':L===s.L?'cur':'',L)}));
+  const cs=String(s.used).match(/../g)||[];
+  $('log').replaceChildren(...cs.map((c,i)=>{const e=el('span',['c1','c2','c3'][s.by[i]]||'c1',label(c,s.g));if(fg&&has(c)&&cs.length-i<=14){const m=el('img','fl');pic(m,c);m.alt='';e.prepend(m)}return e}).reverse().slice(0,14));
+  paintMap();
+  if(fresh){seenTurn=s.n;if(fg)pic($('flag'),s.f);else $('letter').textContent=s.L;const d=$(fg?'flag':'letter');d.classList.remove('drop');void d.offsetWidth;d.classList.add('drop');beep([330,.42,.12]);$('guess').value='';draft=''}
+  $('guess').readOnly=!mine;$('ok').disabled=$('pass').disabled=!mine;
+  const ph=fg?t.phF:t.ph(s.L);$('guess').placeholder=mine?ph:'';$('guess').setAttribute('aria-label',ph);
+  if(mine)$('guess').focus({preventScroll:true});
+  if(s.ph==='roll')say(s.turn===me?t.yours:t.opp(nameOf(s.turn)),fg?t.nextF:t.next);
+  else if(s.ph==='turn'&&(s.ev.id===seenEv||s.ev.k!=='bad'))say(s.turn===me?t.yours:t.opp(nameOf(s.turn)),fg?t.remF(ALL.length-u.size):t.rem(left(s.g,s.L,u).length,s.L));
+  if(s.ev.id!==seenEv){seenEv=s.ev.id;const e=s.ev;
+    if(e.k==='ok'){say(t.right(nameOf(e.w),label(e.c,s.g,e.L)),t.plus);beep([523,0,.14],[784,.1,.25]);$('guess').value=label(e.c,s.g,e.L);for(const L of [...String(e.out||'')].slice(0,1))toast(e.out.split('').join(', '))}
+    if(e.k==='miss')beep([220,0,.2],[165,.16,.35]),say(e.w===me?t.iLost:t.lost(nameOf(e.w)),(fg?t.exF:t.ex)(e.ex.map(c=>label(c,s.g,e.L)).join(', ')));
+    if(e.k==='bad'){const x=String(e.x).slice(0,40);beep([180,0,.12]);say(e.r==='flag'?t.wrong(x):e.r==='unknown'?t.unknown(x):e.r==='used'?t.used(x):t.letter(x,s.L),fg&&hinted===s.n?t.hint(s.L):'');$('form').classList.remove('shake');void $('form').offsetWidth;$('form').classList.add('shake');if(e.w===me)$('guess').select()}
+  }
+  tick();if(s.ph==='over')finish(s.why);
+}
+function tick(){
+  if(!S||$('game').hidden)return;
+  const ms=S.ph==='turn'?Math.max(0,endAt-Date.now()):S.ph==='roll'?TIME*1000:null;
+  if(ms===null){$('clock').classList.remove('hot');return}
+  $('sec').textContent=Math.ceil(ms/1000);$('ring').setAttribute('stroke-dasharray',`${ms/TIME/10} 200`);
+  $('bar').firstChild.style.width=ms/TIME/10+'%';
+  if(S.ph==='turn'&&ms<=10000&&S.k==='flag'&&hinted!==S.n){hinted=S.n;say(S.turn===me?t.yours:t.opp(nameOf(S.turn)),t.hint(S.L))}
+  const sec=Math.ceil(ms/1000);if(sec!==lastSec){lastSec=sec;if(S.ph==='turn'&&S.turn===me&&sec<=5&&sec>0)beep([880,0,.06])}
+  $('clock').classList.toggle('hot',S.ph==='turn'&&ms<=10000);
+}
+setInterval(tick,100);
+let tt;
+function toast(L){$('toast').querySelector('i').textContent=L[0];$('toast').querySelector('b').textContent=t.out(L);$('toast').querySelector('span').textContent=t.outP;$('toast').classList.add('show');clearTimeout(tt);tt=setTimeout(()=>$('toast').classList.remove('show'),3200)}
+function finish(why){
+  let w=why==='all'?(S.sc[0]===S.sc[1]?-1:S.sc[0]>S.sc[1]?0:1):why==='gone'?me:S.lv[0]<=0?1:0;
+  $('oh').className=w===1?'c2':'c1';
+  $('oh').children[0].textContent=w<0?t.draw:w===me?t.win:t.lose;
+  $('oh').children[1].textContent=why==='all'?(S.k==='flag'?t.wAllF:t.wAll):why==='gone'?t.gone:w===me?t.wLives(nameOf(1-w)):t.iOut;
+  const cs=String(S.used).match(/../g)||[];
+  $('lists').replaceChildren(...[0,1].map(i=>{const d=el('div');d.append(el('h3','',nameOf(i)),el('strong','',S.sc[i]),el('p','',cs.filter((_,k)=>S.by[k]===String(i)).map(c=>label(c,S.g)).join(', ')||t.none));return d}));
+  const gone=S.k==='flag'?cs.filter((c,k)=>S.by[k]==='2'&&has(c)):[];
+  if(gone.length){const d=el('div'),l=el('ul');d.id='missed';for(const c of gone){const i=el('li'),m=el('img','fl');pic(m,c);m.alt='';i.append(m,label(c,S.g));l.append(i)}d.append(el('h3','',t.missed),l);$('lists').append(d)}
+  if(mode==='ai'){const key='best-'+S.k+level,old=+store.get(key)||0,n=S.sc[0];if(n>old)store.set(key,n);if(n||old)$('oh').children[1].append(el('br'),n>old?t.rec(n):t.best(old))}
+  if(w===me)beep([523,0,.15],[659,.13,.15],[784,.26,.4]);
+  $('again').hidden=why==='gone';
+  if(!$('over').open)$('over').showModal();
+}
+
+// ---------- input ----------
+$('form').onsubmit=e=>{e.preventDefault();const x=$('guess').value;if(!S||S.turn!==me||S.ph!=='turn'||!x.trim())return;me===0?answer(0,x):net?.send({g:{i:++gN,n:S.n,t:x}})};
+$('pass').onclick=()=>{if(!S||S.turn!==me||S.ph!=='turn')return;me===0?miss():net?.send({g:{i:++gN,n:S.n,p:1}})};
+$('guess').oninput=()=>{if(mode==='net'&&S?.turn===me)net?.send({d:{n:S.n,t:$('guess').value.slice(0,60)}})};
+let qt;$('quit').onclick=()=>{if(!$('quit').dataset.s){$('quit').dataset.s=1;$('quit').textContent=t.sure;qt=setTimeout(resetQuit,3000)}else{leave();show('menu')}};
+function resetQuit(){clearTimeout(qt);delete $('quit').dataset.s;$('quit').textContent=t.quit}
+$('over').oncancel=e=>e.preventDefault();
+$('back').onclick=()=>{leave();show('menu')};
+$('again').onclick=()=>{if(me===0){$('over').close();newGame(S.names)}else net?.send({rm:++rm})};
+function leave(){session++;stop();net?.close();net=null;S=null;mode='';seenEv=seenTurn=gN=rm=lastG=lastRm=hinted=0;if($('over').open)$('over').close();$('toast').classList.remove('show');resetQuit()}
+$('goAI').onclick=()=>{leave();mode='ai';me=0;level=+document.querySelector('[name=lv]:checked').value;newGame([myName(),''])};
+
+// ---------- online ----------
+// Both transports share one shape: open(code, host, on) -> {send(patch), close()}. Each side only ever sends its whole current state.
+const timeout=(p,ms,e)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(Error(e)),ms))]);
+async function openRoom(code,host,on){
+  const room=await timeout(window.claude.use('room'),20000,'eRoom');if(!room)throw Error('eRoom');
+  let r;try{r=await timeout(room.join('spiel-'+code.toLowerCase()),15000,'eNet')}catch(e){throw Error(e.code==='not_permitted'||e.code==='not_granted'?'eRoom':'eNet')}
+  let mate=null,gone,shut=false,last=null;
+  const off=r.onPeers(({peers})=>{
+    if(shut)return;
+    const self=peers.find(p=>p.sameTab)?.peer,others=peers.filter(p=>!p.sameTab&&p.presence.role===(host?'guest':'host'));
+    if(!mate&&others.length){const o=others[0];
+      if(!host&&o.presence.with&&o.presence.with!==self)return on.fail('eFull');
+      mate=o.peer;if(host)r.presence({with:mate}).catch(()=>{});on.open()}
+    const m=others.find(p=>p.peer===mate);
+    if(mate&&!m){gone??=setTimeout(()=>on.lost(),6000);return}
+    if(m){clearTimeout(gone);gone=undefined;
+      if(!host&&m.presence.with&&self&&m.presence.with!==self)return on.fail('eFull');
+      if(m.presence!==last){last=m.presence;on.msg(last)}}
+  },()=>{if(!shut)on.lost()});
+  await r.presence({role:host?'host':'guest',name:myName()}).catch(()=>{});
+  return{send:p=>r.presence(p).catch(()=>{}),close(){shut=true;clearTimeout(gone);off();r.leave().catch(()=>{})}};
+}
+let lib;
+const loadPeer=()=>lib??=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';s.onload=ok;s.onerror=()=>{lib=null;no(Error('eNet'))};document.head.append(s)});
+async function openPeer(code,host,on){
+  await loadPeer();
+  const id='laenderspiel-game-'+code,peer=host?new window.Peer(id):new window.Peer(),mine={name:myName()};
+  let conn=null,shut=false,beat,heard=0;
+  const lost=()=>{if(!shut){clearInterval(beat);on.lost()}};
+  const wire=c=>{conn=c;
+    c.on('open',()=>{heard=Date.now();c.send(mine);on.open();beat=setInterval(()=>{if(c.open)c.send({hb:1});if(Date.now()-heard>12000)lost()},2500)});
+    c.on('data',d=>{heard=Date.now();if(d&&typeof d==='object'){if(d.full)on.fail('eFull');else if(!d.hb)on.msg(d)}});
+    c.on('close',lost)};
+  await timeout(new Promise((ok,no)=>{peer.on('open',ok);peer.on('error',e=>{no(Error('eNet'));if(!shut&&!conn?.open)on.fail(e.type==='peer-unavailable'?'eNone':'eNet')})}),15000,'eNet').catch(e=>{shut=true;peer.destroy();throw e});
+  if(host)peer.on('connection',c=>conn?c.on('open',()=>{c.send({full:1});setTimeout(()=>c.close(),500)}):wire(c));
+  else wire(peer.connect(id,{reliable:true}));
+  return{send(p){Object.assign(mine,p);if(conn?.open)conn.send(mine)},close(){shut=true;clearInterval(beat);peer.destroy()}};
+}
+function onMsg(m){
+  if(me===0){ // host: hear the guest
+    if(!S)return newGame([myName(),String(m.name||'').slice(0,16)]);
+    if(m.d&&m.d.n===S.n)typing(String(m.d.t).slice(0,60));
+    if(m.g&&m.g.i>lastG){lastG=m.g.i;if(m.g.n===S.n&&S.ph==='turn'&&S.turn===1)m.g.p?miss():answer(1,m.g.t)}
+    if(m.rm>lastRm){lastRm=m.rm;if(S.ph==='over'){$('over').close();newGame(S.names)}}
+  }else{
+    const s=m.s;if(s&&Array.isArray(s.sc)&&Array.isArray(s.lv)&&Array.isArray(s.names)&&s.ev&&T[s.g]&&(s.k!=='flag'||has(s.f))&&s.v!==S?.v)apply(structuredClone(s));
+    if(m.d&&S&&m.d.n===S.n)typing(String(m.d.t).slice(0,60));
+  }
+}
+async function online(code,host){
+  leave();mode='net';me=host?0:1;const id=session,mineStill=()=>id===session;let opened=false;
+  const fail=k=>{if(!mineStill())return;leave();show('menu');$('err').textContent=t[k]||t.eNet;$('err').hidden=false};
+  $('err').hidden=true;busy(true);
+  try{
+    const n=await (inClaude?openRoom:openPeer)(code,host,{open(){opened=true},msg:m=>mineStill()&&onMsg(m),fail,lost(){if(!mineStill())return;if(!S)return host?0:fail('eNone');stop();net?.close();net=null;if(S.ph!=='over'){S.ph='over';finish('gone')}else{$('again').hidden=true;$('oh').children[1].textContent=t.gone}}});
+    if(!mineStill())return n.close();
+    net=n;if(S)n.send({s:S});
+    if(!host)setTimeout(()=>{if(mineStill()&&!S)fail('eNone')},12000);
+  }catch(e){fail(e.message)}finally{busy(false)}
+}
+function busy(b){$('goJoin').disabled=$('make').disabled=b;if(!$('lobby').hidden)$('lobbyText').textContent=b?t.connecting:t.waiting;$('copy').disabled=b}
+let code='';
+$('make').onclick=()=>{
+  const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';code=[...crypto.getRandomValues(new Uint32Array(5))].map(x=>A[x%A.length]).join('');
+  $('tiles').replaceChildren(...[...code].map(c=>el('div','tile',c)));show('lobby');online(code,true)};
+$('cancel').onclick=()=>{leave();show('menu')};
+$('copy').onclick=async()=>{const b=$('copy'),x=inClaude?code:location.href.split('#')[0]+'#spiel-'+code;try{await navigator.clipboard.writeText(x);b.textContent=t.copied}catch{b.textContent=t.copyFail}setTimeout(()=>b.textContent=inClaude?t.copyCode:t.copyLink,1800)};
+$('join').onsubmit=e=>{e.preventDefault();const c=$('code').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==5){$('err').textContent=t.eCode;$('err').hidden=false;return}online(c,false)};
+function fromHash(){const h=/^#spiel-([a-z0-9]{5})$/i.exec(location.hash);if(h&&!S){$('code').value=h[1].toUpperCase();show('menu');$('goJoin').focus()}}
+addEventListener('hashchange',fromHash);
+
+setLang(lang);demo();fromHash();
+}
+</script>
+<script async src="flags.js"></script>
+<script async src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/maps/world.js"></script>
+</body>
+</html>
